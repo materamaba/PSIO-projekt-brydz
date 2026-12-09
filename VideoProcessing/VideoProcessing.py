@@ -1,9 +1,30 @@
 import cv2
 import numpy as np
+import matplotlib.pyplot as plt
 
 RANKS = ["A", "K", "Q", "J", "T", "9", "8", "7", "6", "5", "4", "3", "2"]
 SUITS = ["S", "H", "D", "C"]
 ALL_CARDS = [rank + suit for suit in SUITS for rank in RANKS]
+
+
+def display_rgb_img(img, tytul=None):
+    plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+    plt.xticks([])
+    plt.yticks([])
+    if tytul is not None:
+        plt.title(tytul)
+    plt.show()
+
+
+def display_gray_img(img, tytul=None):
+    plt.imshow(img, cmap="gray")
+    plt.xticks([])
+    plt.yticks([])
+    if tytul is not None:
+        plt.title(tytul)
+    plt.show()
+
+
 class VideoProcessing:
     def __init__(self):
         self.patterns = self._init_patterns()
@@ -17,9 +38,81 @@ class VideoProcessing:
 
         return patterns
 
+    def order_four_corners(self, pts: np.ndarray):
+        pts = np.asarray(pts, dtype=np.float32).reshape(4, 2)
 
-#Kod poza klasa
+        xy_sums = pts.sum(axis=1)
+        yx_diffs = np.diff(pts, axis=1)
+
+        top_left = pts[np.argmin(xy_sums)]
+        bottom_right = pts[np.argmax(xy_sums)]
+        top_right = pts[np.argmin(yx_diffs)]
+        bottom_left = pts[np.argmax(yx_diffs)]
+
+        w_est = 0.5 * (np.linalg.norm(top_right - top_left) + np.linalg.norm(bottom_right - bottom_left))
+        h_est = 0.5 * (np.linalg.norm(bottom_left - top_left) + np.linalg.norm(bottom_right - top_right))
+
+        if w_est > h_est:
+            return np.array([top_right, bottom_right, bottom_left, top_left], dtype=np.float32)
+
+        return np.array([top_left, top_right, bottom_right, bottom_left], dtype=np.float32)
+
+    def extract_cards(self, image: np.ndarray, card_out_w=200, card_out_h=300):
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+        blur = cv2.GaussianBlur(gray, (5, 5), 0)
+        # display_gray_img(blur)
+
+        block_size = 101
+
+        thresholded_img = cv2.adaptiveThreshold(
+            blur, 255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY,
+            block_size,
+            -10
+        )
+        # display_gray_img(thresholded_img)
+
+        closed = cv2.morphologyEx(thresholded_img, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        # display_gray_img(closed)
+        opened = cv2.morphologyEx(closed, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8), iterations=2)
+        # display_gray_img(opened)
+
+        contours, _ = cv2.findContours(opened, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        # contours_on_img = image.copy()
+        # cv2.drawContours(contours_on_img, contours, -1, (0, 255, 0), 3)
+        # display_rgb_img(contours_on_img)
+
+        img_area = image.shape[0] * image.shape[1]
+        min_area = 0.005 * img_area
+        max_area = 0.3 * img_area
+
+        dest_pts = np.array([[0, 0], [card_out_w - 1, 0], [card_out_w - 1, card_out_h - 1], [0, card_out_h - 1]], dtype=np.float32)
+
+        warped_cards = []
+        for cntr in contours:
+            if not (min_area < cv2.contourArea(cntr) < max_area):
+                continue
+
+            rect = cv2.minAreaRect(cntr)
+            rw, rh = rect[1]
+            if min(rw, rh) == 0 or not (1.2 < max(rw, rh) / min(rw, rh) < 1.9):
+                continue
+
+            src_pts = self.order_four_corners(cv2.boxPoints(rect))
+            M = cv2.getPerspectiveTransform(src_pts, dest_pts)
+            warped_cards.append(cv2.warpPerspective(image, M, (card_out_w, card_out_h)))
+
+        return warped_cards
+
+
+# Kod poza klasa
 
 video_processing = VideoProcessing()
 
-
+test_img = cv2.imread("test_images/test_img1.jpg")
+transformed_cards = video_processing.extract_cards(test_img)
+print(f"Ilosc znalezionych kart: {len(transformed_cards)}")
+for card in transformed_cards:
+    display_rgb_img(card)
