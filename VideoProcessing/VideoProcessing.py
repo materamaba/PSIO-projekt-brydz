@@ -6,7 +6,6 @@ RANKS = ["A", "K", "Q", "J", "T", "9", "8", "7", "6", "5", "4", "3", "2"]
 SUITS = ["S", "H", "D", "C"]
 ALL_CARDS = [rank + suit for suit in SUITS for rank in RANKS]
 
-
 def display_rgb_img(img, tytul=None):
     plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
     plt.xticks([])
@@ -15,7 +14,6 @@ def display_rgb_img(img, tytul=None):
         plt.title(tytul)
     plt.show()
 
-
 def display_gray_img(img, tytul=None):
     plt.imshow(img, cmap="gray")
     plt.xticks([])
@@ -23,7 +21,6 @@ def display_gray_img(img, tytul=None):
     if tytul is not None:
         plt.title(tytul)
     plt.show()
-
 
 class VideoProcessing:
     def __init__(self):
@@ -38,7 +35,7 @@ class VideoProcessing:
 
         return patterns
 
-    def order_four_corners(self, pts: np.ndarray):
+    def _order_four_corners(self, pts: np.ndarray):
         pts = np.asarray(pts, dtype=np.float32).reshape(4, 2)
 
         xy_sums = pts.sum(axis=1)
@@ -57,6 +54,14 @@ class VideoProcessing:
 
         return np.array([top_left, top_right, bottom_right, bottom_left], dtype=np.float32)
 
+    def _get_direction_NESW(self, center_x: float, center_y: float, img_w: int, img_h: int):
+        dx = (center_x - img_w / 2.0) / (img_w / 2.0)
+        dy = (center_y - img_h / 2.0) / (img_h / 2.0)
+
+        if abs(dy) > abs(dx):
+            return "N" if dy < 0 else "S"
+        else:
+            return "W" if dx < 0 else "E"
     def extract_cards(self, image: np.ndarray, card_out_w=200, card_out_h=300):
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
@@ -90,29 +95,54 @@ class VideoProcessing:
 
         dest_pts = np.array([[0, 0], [card_out_w - 1, 0], [card_out_w - 1, card_out_h - 1], [0, card_out_h - 1]], dtype=np.float32)
 
-        warped_cards = []
+        warpped_cards = {"N": [], "E": [], "S": [], "W": []}
         for cntr in contours:
             if not (min_area < cv2.contourArea(cntr) < max_area):
                 continue
 
             rect = cv2.minAreaRect(cntr)
-            rw, rh = rect[1]
-            if min(rw, rh) == 0 or not (1.2 < max(rw, rh) / min(rw, rh) < 1.9):
+            rect_width, rect_height = rect[1]
+            if min(rect_width, rect_height) == 0 or not (1.2 < max(rect_width, rect_height) / min(rect_width, rect_height) < 1.9):
                 continue
 
-            src_pts = self.order_four_corners(cv2.boxPoints(rect))
+            center_x, center_y = rect[0]
+            direction = self._get_direction_NESW(center_x, center_y, image.shape[0], image.shape[1])
+
+            src_pts = self._order_four_corners(cv2.boxPoints(rect))
             M = cv2.getPerspectiveTransform(src_pts, dest_pts)
-            warped_cards.append(cv2.warpPerspective(image, M, (card_out_w, card_out_h)))
+            wrapped_card = cv2.warpPerspective(image, M, (card_out_w, card_out_h))
+            warpped_cards.get(direction).append(wrapped_card)
 
-        return warped_cards
+        return warpped_cards
 
+    def detect_cards(self, image: np.ndarray):
+        transformed_cards = self.extract_cards(image)
+
+        for cards_list in transformed_cards.values():
+            for card in cards_list:
+                
 
 # Kod poza klasa
 
 video_processing = VideoProcessing()
 
 test_img = cv2.imread("test_images/test_img1.jpg")
+
+#----Test wyodrebniania kart----
 transformed_cards = video_processing.extract_cards(test_img)
-print(f"Ilosc znalezionych kart: {len(transformed_cards)}")
-for card in transformed_cards:
-    display_rgb_img(card)
+
+card_counter = 0
+for cards_list in transformed_cards.values():
+    for card in cards_list:
+        card_counter += 1
+
+print(f"Znaleziono {card_counter} kart.")
+
+for cards_list in transformed_cards.values():
+    for card in cards_list:
+        display_rgb_img(card)
+#----Koniec testu wyodrebniania kart----
+
+#----Test wykrywania kart----
+
+#----Koniec testu wykrywania kart----
