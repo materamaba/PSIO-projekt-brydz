@@ -31,7 +31,10 @@ class VideoProcessing:
 
         for card in ALL_CARDS:
             img = cv2.imread(f"all_patterns/{card}.png", cv2.IMREAD_GRAYSCALE)
-            patterns[card] = img
+            target_height = 60
+            scale = target_height / img.shape[0]
+            resized = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+            patterns[card] = resized
 
         return patterns
 
@@ -115,12 +118,64 @@ class VideoProcessing:
 
         return warpped_cards
 
+    def _prepare_card_for_matching(self, card_bgr: np.ndarray) -> np.ndarray:
+        gray = cv2.cvtColor(card_bgr, cv2.COLOR_BGR2GRAY)
+        blur = cv2.GaussianBlur(gray, (3, 3), 0)
+
+        thresholded_card = cv2.adaptiveThreshold(
+            blur, 255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY_INV,
+            35,
+            10
+        )
+
+        return thresholded_card
+
+    def _get_best_match(self, card: np.ndarray):
+        prepared_card = self._prepare_card_for_matching(card)
+        h, w = prepared_card.shape
+
+        top_left_corner = prepared_card[0:int(h * 0.3), 0:int(w * 0.3)]
+        display_gray_img(top_left_corner)
+
+        best_card = None
+        best_score = -1.0
+        min_confidence = 0.6
+
+        for card_name, pattern in self.patterns.items():
+            if pattern is None:
+                continue
+
+            p_h, p_w = pattern.shape
+            if top_left_corner.shape[0] < p_h or top_left_corner.shape[1] < p_w:
+                continue
+
+            res = cv2.matchTemplate(top_left_corner, pattern, cv2.TM_CCOEFF_NORMED)
+            _, max_val, _, _ = cv2.minMaxLoc(res)
+
+            if max_val > best_score:
+                best_score = max_val
+                best_card = card_name
+
+        if best_score >= min_confidence:
+            return best_card
+        else:
+            return None
+
     def detect_cards(self, image: np.ndarray):
         transformed_cards = self.extract_cards(image)
+        detected_cards = {"N": [], "E": [], "S": [], "W": []}
 
-        for cards_list in transformed_cards.values():
+        for direction, cards_list in transformed_cards.items():
             for card in cards_list:
-                
+                detected_card = self._get_best_match(card)
+                if detected_card is None:
+                    continue
+
+                detected_cards.get(direction).append(detected_card)
+
+        return detected_cards
 
 # Kod poza klasa
 
@@ -129,20 +184,33 @@ video_processing = VideoProcessing()
 test_img = cv2.imread("test_images/test_img1.jpg")
 
 #----Test wyodrebniania kart----
-transformed_cards = video_processing.extract_cards(test_img)
+
+# transformed_cards = video_processing.extract_cards(test_img)
+#
+# card_counter = 0
+# for cards_list in transformed_cards.values():
+#     for card in cards_list:
+#         card_counter += 1
+#
+# print(f"Znaleziono {card_counter} kart.")
+#
+# for cards_list in transformed_cards.values():
+#     for card in cards_list:
+#         display_rgb_img(card)
+
+#----Koniec testu wyodrebniania kart----
+
+#----Test wykrywania kart----
+
+cards = video_processing.detect_cards(test_img)
 
 card_counter = 0
-for cards_list in transformed_cards.values():
+for cards_list in cards.values():
     for card in cards_list:
         card_counter += 1
 
 print(f"Znaleziono {card_counter} kart.")
 
-for cards_list in transformed_cards.values():
-    for card in cards_list:
-        display_rgb_img(card)
-#----Koniec testu wyodrebniania kart----
-
-#----Test wykrywania kart----
+print(cards)
 
 #----Koniec testu wykrywania kart----
