@@ -31,7 +31,7 @@ class VideoProcessing:
 
         for card in ALL_CARDS:
             img = cv2.imread(f"all_patterns/{card}.png", cv2.IMREAD_GRAYSCALE)
-            target_height = 60
+            target_height = 64
             scale = target_height / img.shape[0]
             resized = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
             patterns[card] = resized
@@ -126,9 +126,10 @@ class VideoProcessing:
             blur, 255,
             cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
             cv2.THRESH_BINARY_INV,
-            35,
+            15,
             10
         )
+        # display_gray_img(thresholded_card)
 
         return thresholded_card
 
@@ -136,8 +137,9 @@ class VideoProcessing:
         prepared_card = self._prepare_card_for_matching(card)
         h, w = prepared_card.shape
 
-        top_left_corner = prepared_card[0:int(h * 0.3), 0:int(w * 0.3)]
-        display_gray_img(top_left_corner)
+        top_left_corner = prepared_card[8:int(h * 0.28), 2:int(w * 0.2)]
+        top_left_corner = cv2.dilate(top_left_corner, (3,3))
+        # display_gray_img(top_left_corner)
 
         best_card = None
         best_score = -1.0
