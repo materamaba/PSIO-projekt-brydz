@@ -66,6 +66,7 @@ class VideoProcessing:
         else:
             return "W" if dx < 0 else "E"
     def extract_cards(self, image: np.ndarray, card_out_w=200, card_out_h=300):
+        img_h, img_w = image.shape[:2]
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
         blur = cv2.GaussianBlur(gray, (5, 5), 0)
@@ -109,7 +110,7 @@ class VideoProcessing:
                 continue
 
             center_x, center_y = rect[0]
-            direction = self._get_direction_NESW(center_x, center_y, image.shape[0], image.shape[1])
+            direction = self._get_direction_NESW(center_x, center_y, img_w, img_h)
 
             src_pts = self._order_four_corners(cv2.boxPoints(rect))
             M = cv2.getPerspectiveTransform(src_pts, dest_pts)
@@ -183,7 +184,7 @@ class VideoProcessing:
 
 video_processing = VideoProcessing()
 
-test_img = cv2.imread("test_images/test_img1.jpg")
+test_img = cv2.imread("test_images/test_img5.jpg")
 
 #----Test wyodrebniania kart----
 
@@ -204,15 +205,54 @@ test_img = cv2.imread("test_images/test_img1.jpg")
 
 #----Test wykrywania kart----
 
-cards = video_processing.detect_cards(test_img)
-
-card_counter = 0
-for cards_list in cards.values():
-    for card in cards_list:
-        card_counter += 1
-
-print(f"Znaleziono {card_counter} kart.")
-
-print(cards)
+# cards = video_processing.detect_cards(test_img)
+#
+# card_counter = 0
+# for cards_list in cards.values():
+#     for card in cards_list:
+#         card_counter += 1
+#
+# print(f"Znaleziono {card_counter} kart.")
+#
+# print(cards)
 
 #----Koniec testu wykrywania kart----
+
+#----Test w czasie rzeczywistym----
+
+cap = cv2.VideoCapture(1)
+if not cap.isOpened():
+    print("Nie mozna otworzyc kamery.")
+    exit()
+
+frame_counter = 0
+while True:
+    res, frame = cap.read()
+    if not res:
+        break
+
+    if frame_counter == 30:
+        frame_counter = 0
+
+        cards = video_processing.detect_cards(frame)
+        card_counter = 0
+        for cards_list in cards.values():
+            for card in cards_list:
+                card_counter += 1
+
+        print(f"Znaleziono {card_counter} kart.")
+
+        print(cards)
+    else:
+        frame_counter += 1
+
+    cv2.imshow("Oryginal", frame)
+
+    key = cv2.waitKey(1) & 0xFF
+    if key == ord('q') or key == 27:
+        break
+
+cap.release()
+cv2.destroyAllWindows()
+
+#----Koniec testu w czasie rzeczywistym----
