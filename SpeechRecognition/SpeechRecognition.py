@@ -9,7 +9,11 @@ class SpeechRecognition:
     def __init__(self, vosk_path: str = "vosk_pl", device: int = 2, sample_rate: int = 16000):
         if not os.path.exists(vosk_path):
             raise FileNotFoundError(f"Nie znaleziono modelu vosk")
-        self.words_filter = ["jeden","dwa","trzy","cztery","pięć","sześć","siedem","trefl","karo","kier","pik","bez atu","pas","kontra","rekontra","[unk]"]
+        self.buffer = ""
+        self.commands = []
+        self.numbers = {"jeden","dwa","trzy","cztery","pięć","sześć","siedem"}
+        self.suit = {"trefl","karo","kier","pik","bez atu"}
+        self.words_filter = [f"{l} {k}" for l in self.numbers for k in self.suit] + ["pas","kontra","re kontra","[unk]"]
         dict_json = json.dumps(self.words_filter, ensure_ascii=False)
 
         self.model = Model(vosk_path)
@@ -18,6 +22,25 @@ class SpeechRecognition:
         self.recognizer = KaldiRecognizer(self.model, self.sample_rate,dict_json)
         self.thread = None
         self.is_running = False
+
+    def get_command(self):
+        if self.commands:
+            return self.commands.pop(0)
+        return None
+
+    def parse_commend(self, text: str):
+        text = text.replace("re kontra", "rekontra")
+        if self.buffer:
+            text = f"{self.buffer} {text}"
+            self.buffer = ""
+        if text in self.numbers:
+            self.buffer = text
+            return
+        parts = text.split(maxsplit=1)
+        if text in {"pas","kontra","rekontra"}:
+            self.commands.append(text)
+        elif len(parts) == 2 and parts[0] in self.numbers and parts[1] in self.suit:
+            self.commands.append(text)
 
     def listen(self):
         stream = sd.RawInputStream(device=self.device,samplerate=self.sample_rate,channels=1,dtype='int16')
@@ -32,7 +55,7 @@ class SpeechRecognition:
                     if text and text != "[unk]":
                         text = text.replace("[unk]","").strip()
                         if text:
-                            print(text)
+                            self.parse_commend(text)
         finally:
             stream.stop()
             stream.close()
@@ -53,6 +76,11 @@ if __name__ == "__main__":
     audio = SpeechRecognition()
     audio.start()
     print(audio.is_running)
-    time.sleep(10)
+    end = time.time() + 10
+    while time.time() < end:
+        commend = audio.get_command()
+        if commend:
+            print(commend)
+    time.sleep(0.1)
     audio.stop()
     print(audio.is_running)
