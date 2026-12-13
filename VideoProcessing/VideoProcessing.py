@@ -65,6 +65,71 @@ class VideoProcessing:
             return "N" if dy < 0 else "S"
         else:
             return "W" if dx < 0 else "E"
+
+    def _debug_extract_cards(self, image: np.ndarray, card_out_w=200, card_out_h=300):
+        img_h, img_w = image.shape[:2]
+        gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+
+        blur = cv2.GaussianBlur(gray, (5, 5), 0)
+        display_gray_img(blur)
+
+        block_size = 241
+
+        thresholded_img = cv2.adaptiveThreshold(
+            blur, 255,
+            cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+            cv2.THRESH_BINARY,
+            block_size,
+            -12
+        )
+        display_gray_img(thresholded_img)
+
+        closed = cv2.morphologyEx(thresholded_img, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        display_gray_img(closed)
+        opened = cv2.morphologyEx(closed, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8), iterations=2)
+        display_gray_img(opened)
+
+        contours, _ = cv2.findContours(opened, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        contours_on_img = image.copy()
+        cv2.drawContours(contours_on_img, contours, -1, (0, 255, 0), 3)
+        display_rgb_img(contours_on_img)
+
+        img_area = image.shape[0] * image.shape[1]
+        min_area = 0.0048 * img_area
+        max_area = 0.3 * img_area
+
+        dest_pts = np.array([[0, 0], [card_out_w - 1, 0], [card_out_w - 1, card_out_h - 1], [0, card_out_h - 1]],
+                            dtype=np.float32)
+
+        warpped_cards = {"N": [], "E": [], "S": [], "W": []}
+        for cntr in contours:
+            if not (min_area < cv2.contourArea(cntr) < max_area):
+                continue
+
+            rect = cv2.minAreaRect(cntr)
+            rect_width, rect_height = rect[1]
+            if min(rect_width, rect_height) == 0 or not (
+                    1.2 < max(rect_width, rect_height) / min(rect_width, rect_height) < 1.9):
+                continue
+
+            center_x, center_y = rect[0]
+            direction = self._get_direction_NESW(center_x, center_y, img_w, img_h)
+
+            src_pts = self._order_four_corners(cv2.boxPoints(rect))
+            M = cv2.getPerspectiveTransform(src_pts, dest_pts)
+            wrapped_card = cv2.warpPerspective(image, M, (card_out_w, card_out_h))
+            warpped_cards.get(direction).append(wrapped_card)
+
+        card_counter = 0
+        for cards_list in warpped_cards.values():
+            for card in cards_list:
+                card_counter += 1
+
+        print(f"Znaleziono {card_counter} kart.")
+
+        for cards_list in warpped_cards.values():
+            for card in cards_list:
+                display_rgb_img(card)
     def extract_cards(self, image: np.ndarray, card_out_w=200, card_out_h=300):
         img_h, img_w = image.shape[:2]
         gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -72,14 +137,14 @@ class VideoProcessing:
         blur = cv2.GaussianBlur(gray, (5, 5), 0)
         # display_gray_img(blur)
 
-        block_size = 101
+        block_size = 241
 
         thresholded_img = cv2.adaptiveThreshold(
             blur, 255,
             cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
             cv2.THRESH_BINARY,
             block_size,
-            -10
+            -12
         )
         # display_gray_img(thresholded_img)
 
@@ -94,7 +159,7 @@ class VideoProcessing:
         # display_rgb_img(contours_on_img)
 
         img_area = image.shape[0] * image.shape[1]
-        min_area = 0.005 * img_area
+        min_area = 0.0048 * img_area
         max_area = 0.3 * img_area
 
         dest_pts = np.array([[0, 0], [card_out_w - 1, 0], [card_out_w - 1, card_out_h - 1], [0, card_out_h - 1]], dtype=np.float32)
@@ -117,7 +182,7 @@ class VideoProcessing:
             wrapped_card = cv2.warpPerspective(image, M, (card_out_w, card_out_h))
             warpped_cards.get(direction).append(wrapped_card)
 
-        return warpped_cards
+        return warpped_cards, contours
 
     def _prepare_card_for_matching(self, card_bgr: np.ndarray) -> np.ndarray:
         gray = cv2.cvtColor(card_bgr, cv2.COLOR_BGR2GRAY)
@@ -138,13 +203,13 @@ class VideoProcessing:
         prepared_card = self._prepare_card_for_matching(card)
         h, w = prepared_card.shape
 
-        top_left_corner = prepared_card[8:int(h * 0.28), 2:int(w * 0.2)]
-        top_left_corner = cv2.dilate(top_left_corner, (3,3))
+        top_left_corner = prepared_card[8:int(h * 0.32), 2:int(w * 0.2)]
+        top_left_corner = cv2.dilate(top_left_corner, np.ones((2, 2), np.uint8))
         # display_gray_img(top_left_corner)
 
         best_card = None
         best_score = -1.0
-        min_confidence = 0.6
+        min_confidence = 0.45
 
         for card_name, pattern in self.patterns.items():
             if pattern is None:
@@ -161,13 +226,15 @@ class VideoProcessing:
                 best_score = max_val
                 best_card = card_name
 
+        # print(best_score)
+
         if best_score >= min_confidence:
             return best_card
         else:
             return None
 
     def detect_cards(self, image: np.ndarray):
-        transformed_cards = self.extract_cards(image)
+        transformed_cards, contours = self.extract_cards(image)
         detected_cards = {"N": [], "E": [], "S": [], "W": []}
 
         for direction, cards_list in transformed_cards.items():
@@ -178,13 +245,13 @@ class VideoProcessing:
 
                 detected_cards.get(direction).append(detected_card)
 
-        return detected_cards
+        return detected_cards, contours, transformed_cards
 
 # Kod poza klasa
 
-video_processing = VideoProcessing()
-
-test_img = cv2.imread("test_images/test_img5.jpg")
+# video_processing = VideoProcessing()
+#
+# test_img = cv2.imread("test_images/test_img1.jpg")
 
 #----Test wyodrebniania kart----
 
@@ -220,39 +287,52 @@ test_img = cv2.imread("test_images/test_img5.jpg")
 
 #----Test w czasie rzeczywistym----
 
-cap = cv2.VideoCapture(1)
-if not cap.isOpened():
-    print("Nie mozna otworzyc kamery.")
-    exit()
+if __name__ == "__main__":
+    video_processing = VideoProcessing()
 
-frame_counter = 0
-while True:
-    res, frame = cap.read()
-    if not res:
-        break
+    # test_img = cv2.imread("test_images/test_img8.jpg")
+    # video_processing._debug_extract_cards(test_img)
 
-    if frame_counter == 30:
-        frame_counter = 0
+    cap = cv2.VideoCapture(1)
+    if not cap.isOpened():
+        print("Nie mozna otworzyc kamery.")
+        exit()
 
-        cards = video_processing.detect_cards(frame)
-        card_counter = 0
-        for cards_list in cards.values():
-            for card in cards_list:
-                card_counter += 1
+    frame_counter = 0
+    contours = []
+    transformed_cards = {"N": [], "E": [], "S": [], "W": []}
 
-        print(f"Znaleziono {card_counter} kart.")
+    while True:
+        res, frame = cap.read()
+        if not res:
+            break
 
-        print(cards)
-    else:
-        frame_counter += 1
+        if frame_counter == 30:
+            frame_counter = 0
 
-    cv2.imshow("Oryginal", frame)
+            cards, contours, transformed_cards = video_processing.detect_cards(frame)
+            card_counter = 0
+            for cards_list in cards.values():
+                for card in cards_list:
+                    card_counter += 1
 
-    key = cv2.waitKey(1) & 0xFF
-    if key == ord('q') or key == 27:
-        break
+            print(f"Znaleziono {card_counter} kart.")
+            print(cards)
+        else:
+            frame_counter += 1
 
-cap.release()
-cv2.destroyAllWindows()
+        contours_on_img = frame.copy()
+        cv2.drawContours(contours_on_img, contours, -1, (0, 255, 0), 2)
+        cv2.imshow("Oryginal with contours", contours_on_img)
+
+        all_cards = [card for cards_list in transformed_cards.values() for card in cards_list]
+        if all_cards:
+            cv2.imshow("Wyciete karty", np.hstack(all_cards))
+
+        if cv2.waitKey(1) == ord('q'):
+            break
+
+    cap.release()
+    cv2.destroyAllWindows()
 
 #----Koniec testu w czasie rzeczywistym----
