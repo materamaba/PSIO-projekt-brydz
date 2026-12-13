@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Wgraj wideo</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="setup-container">
+        <div class="upload-card">
+            <h1>Wgraj nagranie</h1>
+            <p>Wybierz plik wideo do analizy</p>
+
+            <form method="POST" enctype="multipart/form-data">
+                <label for="videoInput">Plik wideo:</label>
+                <input type="file" name="video_file" id="videoInput" accept="video/*" required>
+
+                <button type="submit" class="btn" style="width: 100%; margin-top: 24px;">
+                    Przejdź do analizy
+                </button>
+            </form>
+        </div>
+    </div>
+
+</body>
+</html>

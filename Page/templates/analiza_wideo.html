@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Brydż — Analiza filmu</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="game-layout">
+        <main class="game-main">
+            <div class="instruction-banner">
+                <h1>Analiza filmu</h1>
+            </div>
+
+            <div class="game-camera-wrapper">
+                <div class="game-camera-16-9">
+                    <video id="videoPlayer" src="{{ video_url }}" controls preload="auto"></video>
+                </div>
+            </div>
+        </main>
+
+        <aside class="game-console">
+            <div class="console-header">KONSOLA ANALIZY</div>
+            <div class="console-logs" id="consoleLogs">
+                <div class="log-entry">
+                    <span class="log-tag">[PLIK]</span>Załadowano: {{ filename }}
+                </div>
+            </div>
+        </aside>
+    </div>
+
+</body>
+</html>

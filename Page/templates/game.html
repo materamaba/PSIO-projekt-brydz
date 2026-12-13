@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Brydż — Gra na żywo</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="game-layout">
+        <main class="game-main">
+            <div class="instruction-banner">
+                <h1 id="instructionTitle">Instrukcja</h1>
+                <p id="instructionSub">System gotowy</p>
+            </div>
+
+            <div class="game-camera-wrapper">
+                <div class="game-camera-16-9">
+                    <video id="gameCamera" autoplay playsinline muted></video>
+                </div>
+            </div>
+        </main>
+
+        <aside class="game-console">
+            <div class="console-header">KONSOLA GRY NA ŻYWO</div>
+            <div class="console-logs" id="consoleLogs">
+                <div class="log-entry"><span class="log-tag">[KAMERA]</span>{{ video_name }}</div>
+                <div class="log-entry"><span class="log-tag">[MIKROFON]</span>{{ audio_name }}</div>
+            </div>
+        </aside>
+    </div>
+
+    <script>
+        const gameCamera = document.getElementById('gameCamera');
+        const selectedVideoId = "{{ video_id }}";
+
+        async function initLiveCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { deviceId: selectedVideoId }
+                });
+            
+                gameCamera.srcObject = stream;
+            } catch (e) {
+                console.error('Nie udało się uruchomić kamery:', e);
+            }
+        }
+
+        initLiveCamera();
+    </script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="setup-container">
+        <div class="setup-header">
+            <h1>{{ title }}</h1>
+        </div>
+
+        <div class="two-columns">
+            <div class="setup-card">
+                <h2>Podgląd obrazu</h2>
+                <div class="camera-preview-box">
+                    <video id="cameraPreview" autoplay playsinline muted></video>
+                </div>
+                <div>
+                    <label for="videoSource">Źródło kamerki:</label>
+                    <select id="videoSource"></select>
+                </div>
+            </div>
+
+            <div class="setup-card">
+                <h2>Poziom dźwięku</h2>
+                <div class="mic-meter-wrapper">
+                    <div class="mic-bar-bg">
+                        <div class="mic-bar-fill" id="micBar"></div>
+                    </div>
+                </div>
+                <div>
+                    <label for="audioSource">Źródło mikrofonu:</label>
+                    <select id="audioSource"></select>
+                </div>
+            </div>
+        </div>
+
+        <div class="setup-footer">
+            <button type="button" class="btn" id="playBtn">Graj</button>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('cameraPreview');
+        const videoSelect = document.getElementById('videoSource');
+        const audioSelect = document.getElementById('audioSource');
+
+        let stream;
+
+        async function getDevices() {
+            await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        
+            const devices = await navigator.mediaDevices.enumerateDevices();
+    
+        
+            devices.forEach(device => {
+                if (device.kind === 'videoinput') {
+                    videoSelect.add(new Option(device.label, device.deviceId));
+                }
+            
+                if (device.kind === 'audioinput') {
+                    audioSelect.add(new Option(device.label, device.deviceId));
+                }
+            });
+        }
+
+        async function startStreams() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        
+            stream = await navigator.mediaDevices.getUserMedia({
+                video: { deviceId: videoSelect.value },
+                audio: { deviceId: audioSelect.value }
+            });
+        
+            video.srcObject = stream;
+        }
+
+        videoSelect.onchange = startStreams;
+        audioSelect.onchange = startStreams;
+
+        document.getElementById('playBtn').onclick = () => {
+            const params = new URLSearchParams({
+                video_id: videoSelect.value,
+                audio_id: audioSelect.value,
+                video_name: videoSelect.selectedOptions[0].text,
+                audio_name: audioSelect.selectedOptions[0].text
+            });
+        
+            location.href = "{{ url_for('game') }}?" + params;
+        };
+
+        getDevices().then(startStreams).catch(console.error);
+
+    </script>
+</body>
+</html>

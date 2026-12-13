@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Gra w brydża</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="index-page">
+
+    <div class="viewport-wrapper" id="wrapper">
+        <section class="screen-section">
+            <div class="hero-content" id="heroContent">
+                <h1 class="main-title">Gra w brydża</h1>
+                <button type="button" class="btn" id="startBtn">Start</button>
+            </div>
+        </section>
+
+        <section class="screen-section">
+            <div class="menu-buttons">
+                <a href="{{ url_for('setup_live') }}" class="btn">
+                    Zacznij grę na żywo
+                </a>
+                
+                <a href="{{ url_for('upload') }}" class="btn">
+                    Analiza wideo
+                </a>
+                
+                <a href="{{ url_for('load_game') }}" class="btn disabled" aria-disabled="true">
+                    Wczytaj zapis rozgrywki
+                </a>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        const startBtn = document.getElementById('startBtn');
+        const heroContent = document.getElementById('heroContent');
+        const wrapper = document.getElementById('wrapper');
+
+        startBtn.addEventListener('click', () => {
+            heroContent.classList.add('fade-out');
+            setTimeout(() => {
+                wrapper.classList.add('scrolled-down');
+            }, 300);
+        });
+    </script>
+</body>
+</html>
