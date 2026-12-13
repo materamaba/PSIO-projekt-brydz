@@ -2,11 +2,7 @@ import unittest
 import cv2
 from VideoProcessing import VideoProcessing
 
-FRAME_STEP = 5
-REQUIRED_GOOD_FRAMES = 10
-
-
-class MyTestCase(unittest.TestCase):
+class VideoProcessingTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.vp = VideoProcessing()

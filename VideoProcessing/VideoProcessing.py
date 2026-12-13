@@ -179,17 +179,16 @@ class VideoProcessing:
 
             src_pts = self._order_four_corners(cv2.boxPoints(rect))
             M = cv2.getPerspectiveTransform(src_pts, dest_pts)
-            wrapped_card = cv2.warpPerspective(image, M, (card_out_w, card_out_h))
+            wrapped_card = cv2.warpPerspective(image, M, (card_out_w, card_out_h), flags=cv2.INTER_CUBIC)
             warpped_cards.get(direction).append(wrapped_card)
 
         return warpped_cards, contours
 
     def _prepare_card_for_matching(self, card_bgr: np.ndarray) -> np.ndarray:
         gray = cv2.cvtColor(card_bgr, cv2.COLOR_BGR2GRAY)
-        blur = cv2.GaussianBlur(gray, (3, 3), 0)
 
         thresholded_card = cv2.adaptiveThreshold(
-            blur, 255,
+            gray, 255,
             cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
             cv2.THRESH_BINARY_INV,
             15,
@@ -297,6 +296,12 @@ if __name__ == "__main__":
     if not cap.isOpened():
         print("Nie mozna otworzyc kamery.")
         exit()
+
+    cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1920)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
+    print(f"Rozdzielczosc kamery: {int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))}x"
+          f"{int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))}")
 
     frame_counter = 0
     contours = []
