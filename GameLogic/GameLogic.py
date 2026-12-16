@@ -1,4 +1,5 @@
 SUITS = {"trefl": "C", "karo": "D", "kier": "H", "pik": "S", "bez atu": "NT"}
+SUIT_WEIGHT = {"trefl": 1, "karo": 2, "kier": 3, "pik": 4, "bez atu": 5}
 NUMBERS_MAP = {"jeden": 1, "dwa": 2, "trzy": 3, "cztery": 4, "pięć": 5, "sześć": 6, "siedem": 7}
 
 FIGURE_WEIGHT = {
@@ -7,18 +8,25 @@ FIGURE_WEIGHT = {
 }
 PLAYERS = ["N", "E", "S", "W"]
 
+
 class GameLogic:
-    def __init__(self):
+    def __init__(self, dealer: str = "N", vulnerable_ns: bool = False, vulnerable_ew: bool = False):
         self.game_phase = "LICYTACJA"
-        self.current_player = "N"
+        self.current_player = dealer
 
         # Do licytacji:
-        self.trump_suit = "NT" # kolor atutowy
+        self.vulnerability = {"NS": vulnerable_ns, "EW": vulnerable_ew}
+        self.auction_history = []
+        self.highest_bid = None
+        self.first_suit_bidder = {}
+        self.double = 1
+        self.consecutive_passes = 0
+        self.dummy = None
+        self.contract_details = None
+        self.auction_mistakes = []
 
         # Do rozgrywki:
-        self.contract = 6 # bedzie dodana liczba licytacji do tego
         self.played_cards = dict() # karty ktore byly juz zagrane (Słownik np. {"2S":"N", "5H":"E" ...})
-        self.declarer_team = [] # druzyna rozgrywajacego czyli ["N", "S"] lub ["E", "W"]
         self.needed_cards_for_trick = 4 # ile kart jeszcze potrzeba do zakonczenia lewy
         self.lead_suit = "" # kolor wylozony przez osobe rozpoczynajaca lewe
         self.game_mistakes = set() # bledy podczas rozgrywki
@@ -28,7 +36,6 @@ class GameLogic:
 
         self.last_analyzed_state = dict() # ostatni analizowany stan
         self.stable_state_counter = 0
-        self.last_stable_state = dict() # ostatni stabilny stan
         self.is_last_stable_state_correct = False # czy ostatni stabilny stan jest poprawny
 
     def _get_next_player(self, player):
@@ -39,7 +46,111 @@ class GameLogic:
         current_player_index = PLAYERS.index(player)
         return PLAYERS[(current_player_index - 1) % 4]
 
+    def _get_pair(self, player: str) -> str:
+        return "NS" if player in ("N", "S") else "EW"
+
     # Licytacja
+
+    def _end_of_auction(self):
+        if self.highest_bid is None:
+            self.game_phase = "KONIEC"
+            return
+
+        level = self.highest_bid[0]
+        winner = self.highest_bid[2]
+        suit_code = self.highest_bid[3]
+        pair = self._get_pair(winner)
+        declarer = self.first_suit_bidder[(pair, suit_code)]
+        opening_leader = self._get_next_player(declarer)
+        dummy = self._get_next_player(opening_leader)
+
+        self.current_player = opening_leader
+        self.dummy = dummy
+        self.contract_details = {
+            "level": level,
+            "tricks_required": 6 + level,
+            "suit": suit_code,
+            "declarer": declarer,
+            "declarer_pair": pair,
+            "declarer_team": ["N", "S"] if pair == "NS" else ["E", "W"],
+            "double": self.double
+        }
+        self.game_phase = "ROZGRYWKA"
+
+    def process_auction(self, command: str):
+        if self.game_phase != "LICYTACJA":
+            return
+
+        command = command.strip().lower()
+        if command == "kontra" and self.double == 2:
+            command = "rekontra"
+
+        if command == "kontra":
+            if not self.highest_bid:
+                self.auction_mistakes.append(f"Nielegalna kontra: {self.current_player} powod: brak odzywki do skontrowania")
+                return
+            last_bidder = self.highest_bid[2]
+            if self._get_pair(last_bidder) == self._get_pair(self.current_player):
+                self.auction_mistakes.append(f"Nielegalna kontra: {self.current_player} powod: nie mozna skontrowac czlonka swojej druzyny")
+                return
+            if self.double != 1:
+                self.auction_mistakes.append(f"Nielegalna kontra: {self.current_player} powod: odzywka jest juz skontrowana")
+                return
+            self.double = 2
+            self.consecutive_passes = 0
+            self.auction_history.append((self.current_player, "X"))
+        elif command == "rekontra":
+            if not self.highest_bid:
+                self.auction_mistakes.append(f"Nielegalna rekontra: {self.current_player} powod: brak odzywki do zrekontrowania")
+                return
+            last_bidder = self.highest_bid[2]
+            if self._get_pair(last_bidder) != self._get_pair(self.current_player):
+                self.auction_mistakes.append(f"Nielegalna rekontra: {self.current_player} powod: rekontre moze dac tylko skontrowana druzyna")
+                return
+            if self.double != 2:
+                self.auction_mistakes.append(f"Nielegalna rekontra: {self.current_player} powod: odzywka nie zostala skontrowana")
+                return
+            self.double = 4
+            self.consecutive_passes = 0
+            self.auction_history.append((self.current_player, "XX"))
+        elif command == "pas":
+            self.consecutive_passes += 1
+            self.auction_history.append((self.current_player, "PASS"))
+            if self.highest_bid is None:
+                if self.consecutive_passes == 4:
+                    self._end_of_auction()
+                    return
+            else:
+                if self.consecutive_passes == 3:
+                    self._end_of_auction()
+                    return
+        else:
+            parts = command.split(maxsplit=1)
+            if len(parts) != 2:
+                self.auction_mistakes.append(f"Niepoprawna odzywka: {self.current_player} odzywka: {command}")
+                return
+            level_text, suit_text = parts
+            level = NUMBERS_MAP.get(level_text)
+            suit = SUIT_WEIGHT.get(suit_text)
+            if level is None or suit is None:
+                self.auction_mistakes.append(f"Niepoprawna odzywka: {self.current_player} odzywka: {command}")
+                return
+            if self.highest_bid is not None:
+                current_bid = (self.highest_bid[0], self.highest_bid[1])
+                new_bid = (level, suit)
+                if new_bid <= current_bid:
+                    self.auction_mistakes.append(f"Niepoprawna odzywka: {self.current_player} odzywka: {command}")
+                    return
+            suit_code = SUITS.get(suit_text)
+            self.highest_bid = (level, suit, self.current_player, suit_code)
+            self.double = 1
+            self.consecutive_passes = 0
+            self.auction_history.append((self.current_player, f"{level}{suit_code}"))
+            key = (self._get_pair(self.current_player), suit_code)
+            if key not in self.first_suit_bidder:
+                self.first_suit_bidder[key] = self.current_player
+
+        self.current_player = self._get_next_player(self.current_player)
 
     # Rozgrywka
 
@@ -102,11 +213,9 @@ class GameLogic:
         if self.declaring_side_tricks + self.defending_side_tricks == 13:
             self.game_phase = "KONIEC"
 
-
     def _get_stable_state(self, game_state: dict[str, str]):
         if self.last_analyzed_state == game_state:
             if self.stable_state_counter >= 30:
-                self.last_stable_state = game_state
                 return game_state
 
             self.stable_state_counter += 1
@@ -166,7 +275,7 @@ class GameLogic:
                 best_card = card
                 best_direction = direction
 
-        if best_direction in self.declarer_team:
+        if best_direction in self.contract_details["declarer_team"]:
             self.declaring_side_tricks += 1
         else:
             self.defending_side_tricks += 1
@@ -174,13 +283,15 @@ class GameLogic:
         self.current_player = best_direction
 
     def _is_new_card_better(self, new_card, card):
-        if card[1] == self.trump_suit:
-            if new_card[1] != self.trump_suit:
+        trump_suit = self.contract_details["suit"]
+
+        if card[1] == trump_suit:
+            if new_card[1] != trump_suit:
                 return False
             return FIGURE_WEIGHT[new_card[0]] > FIGURE_WEIGHT[card[0]]
 
         if card[1] == self.lead_suit:
-            if new_card[1] == self.trump_suit:
+            if new_card[1] == trump_suit:
                 return True
             if new_card[1] != self.lead_suit:
                 return False

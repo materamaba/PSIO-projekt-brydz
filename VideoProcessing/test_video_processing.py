@@ -22,7 +22,7 @@ class VideoProcessingTest(unittest.TestCase):
     def test_img3(self):
         self.check_image("test_images/test_img3.jpg", {"N": ["KC"], "E": ["9H"], "S": ["8D"], "W": ["JD"]})
 
-    #Biale tlo - nie musi dzialac
+    # Biale tlo - nie musi dzialac
     # def test_img4(self):
     #     self.check_image("test_images/test_img4.jpg", {"N": ["7D"], "E": ["KC"], "S": ["JS"], "W": ["8D"]})
 
