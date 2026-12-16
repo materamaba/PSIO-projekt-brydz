@@ -1,26 +1,27 @@
 import cv2
 import numpy as np
-import matplotlib.pyplot as plt
+# import matplotlib.pyplot as plt
+import os
 
 RANKS = ["A", "K", "Q", "J", "T", "9", "8", "7", "6", "5", "4", "3", "2"]
 SUITS = ["S", "H", "D", "C"]
 ALL_CARDS = [rank + suit for suit in SUITS for rank in RANKS]
 
-def display_rgb_img(img, tytul=None):
-    plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
-    plt.xticks([])
-    plt.yticks([])
-    if tytul is not None:
-        plt.title(tytul)
-    plt.show()
-
-def display_gray_img(img, tytul=None):
-    plt.imshow(img, cmap="gray")
-    plt.xticks([])
-    plt.yticks([])
-    if tytul is not None:
-        plt.title(tytul)
-    plt.show()
+# def display_rgb_img(img, tytul=None):
+#     plt.imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+#     plt.xticks([])
+#     plt.yticks([])
+#     if tytul is not None:
+#         plt.title(tytul)
+#     plt.show()
+#
+# def display_gray_img(img, tytul=None):
+#     plt.imshow(img, cmap="gray")
+#     plt.xticks([])
+#     plt.yticks([])
+#     if tytul is not None:
+#         plt.title(tytul)
+#     plt.show()
 
 class VideoProcessing:
     def __init__(self):
@@ -28,9 +29,11 @@ class VideoProcessing:
 
     def _init_patterns(self):
         patterns = {}
+        base_dir = os.path.dirname(os.path.abspath(__file__))
 
         for card in ALL_CARDS:
-            img = cv2.imread(f"all_patterns/{card}.png", cv2.IMREAD_GRAYSCALE)
+            pattern_path = os.path.join(base_dir, "all_patterns", f"{card}.png")
+            img = cv2.imread(pattern_path, cv2.IMREAD_GRAYSCALE)
             target_height = 64
             scale = target_height / img.shape[0]
             resized = cv2.resize(img, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)

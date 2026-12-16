@@ -215,7 +215,7 @@ class GameLogic:
 
     def _get_stable_state(self, game_state: dict[str, str]):
         if self.last_analyzed_state == game_state:
-            if self.stable_state_counter >= 30:
+            if self.stable_state_counter >= 4:
                 return game_state
 
             self.stable_state_counter += 1

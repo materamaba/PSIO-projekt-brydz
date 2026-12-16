@@ -4,11 +4,18 @@ import threading
 import time
 import sounddevice as sd
 from vosk import Model, KaldiRecognizer
+import imageio_ffmpeg
+import subprocess
 
 class SpeechRecognition:
-    def __init__(self, vosk_path: str = "vosk_pl", device: int = 2, sample_rate: int = 16000):
+    def __init__(self, vosk_path: str = None, device: int = 2, sample_rate: int = 16000):
+        if vosk_path is None:
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            vosk_path = os.path.join(base_dir, "vosk_pl")
+
         if not os.path.exists(vosk_path):
-            raise FileNotFoundError(f"Nie znaleziono modelu vosk")
+            raise FileNotFoundError(f"Nie znaleziono modelu vosk w: {vosk_path}")
+
         self.buffer = ""
         self.commands = []
         self.numbers = {"jeden","dwa","trzy","cztery","pięć","sześć","siedem"}
@@ -71,6 +78,29 @@ class SpeechRecognition:
             self.is_running = False
             if self.thread:
                 self.thread.join()
+
+    def process_video(self, video_path: str):
+        cmd = ["ffmpeg", "-i", video_path, "-f", "s16le", "-acodec", "pcm_s16le",
+               "-ar", str(self.sample_rate), "-ac", "1", "-loglevel", "quiet", "-"]
+
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+
+        cmd = [
+            ffmpeg_exe,
+            '-i', video_path,
+            '-f', 's16le',
+            '-acodec', 'pcm_s16le',
+            '-ar', '16000',
+            '-ac', '1',
+            '-loglevel', 'quiet',
+            '-'
+        ]
+        audio_bytes = subprocess.run(cmd, stdout=subprocess.PIPE, check=True).stdout
+        for i in range(0, len(audio_bytes), 4000):
+            if self.recognizer.AcceptWaveform(audio_bytes[i:i + 4000]):
+                text = json.loads(self.recognizer.Result()).get("text", "").replace("[unk]", "").strip()
+                if text:
+                    self.parse_commend(text)
 
 if __name__ == "__main__":
     audio = SpeechRecognition()
