@@ -4,7 +4,7 @@ from SpeechRecognition.SpeechRecognition import SpeechRecognition
 import cv2
 
 if __name__ == "__main__":
-    video_path = "Videos/gra3 blad.mp4"
+    video_path = "Videos/gra 1.mp4"
 
     video_processing = VideoProcessing()
     game_logic = GameLogic(dealer="N")
@@ -25,19 +25,22 @@ if __name__ == "__main__":
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 1080)
 
     frame_counter = 0
+    last_auction_error_count = 0
+    last_game_error_count = 0
+    last_player = None
 
     while True:
         res, frame = cap.read()
         if not res:
             break
-
         if game_logic.game_phase == "LICYTACJA":
             command = speech_recognition.get_command()
             if command:
                 print(f"Odzywka ({game_logic.current_player}): {command}")
                 game_logic.process_auction(command)
-                if game_logic.auction_mistakes:
+                if len(game_logic.auction_mistakes) > last_auction_error_count:
                     print("Błąd licytacji:", game_logic.auction_mistakes[-1])
+                    last_auction_error_count = len(game_logic.auction_mistakes)
 
         elif game_logic.game_phase == "ROZGRYWKA":
             if frame_counter == 3:
@@ -45,9 +48,14 @@ if __name__ == "__main__":
                 cards, _, _ = video_processing.detect_cards(frame)
                 game_logic.process_the_play(cards)
 
-                print(f"Tura: {game_logic.current_player} | Wykryto: {cards}")
-                if game_logic.game_mistakes:
+                current_player = game_logic.current_player
+
+                if current_player != last_player:
+                    print(f"Tura: {game_logic.current_player} | Wykryto: {cards}")
+                    last_player = current_player
+                if len(game_logic.game_mistakes) > last_game_error_count:
                     print("Błędy rozgrywki:", game_logic.game_mistakes)
+                    last_game_error_count = len(game_logic.game_mistakes)
             else:
                 frame_counter += 1
 

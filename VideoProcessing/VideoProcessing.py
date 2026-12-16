@@ -142,34 +142,39 @@ class VideoProcessing:
         h, w = prepared_card.shape
 
         top_left_corner = prepared_card[8:int(h * 0.32), 2:int(w * 0.2)]
-        top_left_corner = cv2.dilate(top_left_corner, np.ones((2, 2), np.uint8))
+        # top_left_corner = cv2.dilate(top_left_corner, np.ones((2, 2), np.uint8))
         # display_gray_img(top_left_corner)
 
         best_card = None
         best_score = -1.0
+        best_loc = None
         min_confidence = 0.45
 
         for card_name, pattern in self.patterns.items():
             if pattern is None:
                 continue
-
             p_h, p_w = pattern.shape
             if top_left_corner.shape[0] < p_h or top_left_corner.shape[1] < p_w:
                 continue
-
             res = cv2.matchTemplate(top_left_corner, pattern, cv2.TM_CCOEFF_NORMED)
-            _, max_val, _, _ = cv2.minMaxLoc(res)
-
+            _, max_val, _, max_loc = cv2.minMaxLoc(res)
             if max_val > best_score:
                 best_score = max_val
                 best_card = card_name
-
-        # print(best_score)
-
-        if best_score >= min_confidence:
-            return best_card
-        else:
+                best_loc = max_loc
+        if best_score < min_confidence:
             return None
+        if best_card[1] in ("S", "C"):
+            rank = best_card[0]
+            suit_y = 36
+            x, y = best_loc
+            scores = {}
+            for suit in ("S", "C"):
+                pat = self.patterns[rank + suit]
+                patch = top_left_corner[y + suit_y:y + pat.shape[0], x:x + pat.shape[1]]
+                scores[suit] = cv2.matchTemplate(patch, pat[suit_y:], cv2.TM_CCOEFF_NORMED)[0, 0]
+            best_card = rank + ("S" if scores["S"] > scores["C"] else "C")
+        return best_card
 
     def detect_cards(self, image: np.ndarray):
         transformed_cards, contours = self.extract_cards(image)
