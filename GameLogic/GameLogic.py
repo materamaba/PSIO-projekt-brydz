@@ -163,6 +163,9 @@ class GameLogic:
         if current_state is None:
             return
 
+        if not self.is_last_stable_state_correct and len(current_state[self.current_player]) == 0:
+            self.is_last_stable_state_correct = True
+
         if self.needed_cards_for_trick == 0:
             for cards in current_state.values():
                 if len(cards) != 0:
@@ -227,7 +230,7 @@ class GameLogic:
 
     def _validate_players_turns(self, game_state: dict[str, str]):
         next_player = self.current_player
-        for i in range(self.needed_cards_for_trick):
+        for i in range(self.needed_cards_for_trick - 1):
             next_player = self._get_next_player(next_player)
             if len(game_state[self.current_player]) == 0 and len(game_state[next_player]) > 0:
                 return "Gracz " + next_player + " wylozyl karte przy nie swojej turze!"

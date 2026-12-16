@@ -8,7 +8,7 @@ import imageio_ffmpeg
 import subprocess
 
 class SpeechRecognition:
-    def __init__(self, vosk_path: str = None, device: int = 2, sample_rate: int = 16000):
+    def __init__(self, vosk_path: str = None, device: int = 1, sample_rate: int = 16000):
         if vosk_path is None:
             base_dir = os.path.dirname(os.path.abspath(__file__))
             vosk_path = os.path.join(base_dir, "vosk_pl")
