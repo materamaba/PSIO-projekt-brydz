@@ -10,12 +10,11 @@ PLAYERS = ["N", "E", "S", "W"]
 
 
 class GameLogic:
-    def __init__(self, dealer: str = "N", vulnerable_ns: bool = False, vulnerable_ew: bool = False):
+    def __init__(self, dealer: str = "N"):
         self.game_phase = "LICYTACJA"
         self.current_player = dealer
 
         # Do licytacji:
-        self.vulnerability = {"NS": vulnerable_ns, "EW": vulnerable_ew}
         self.auction_history = []
         self.highest_bid = None
         self.first_suit_bidder = {}
