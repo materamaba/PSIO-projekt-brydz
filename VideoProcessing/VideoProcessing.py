@@ -148,7 +148,7 @@ class VideoProcessing:
         best_card = None
         best_score = -1.0
         best_loc = None
-        min_confidence = 0.45
+        min_confidence = 0.4
 
         for card_name, pattern in self.patterns.items():
             if pattern is None:
@@ -156,14 +156,17 @@ class VideoProcessing:
             p_h, p_w = pattern.shape
             if top_left_corner.shape[0] < p_h or top_left_corner.shape[1] < p_w:
                 continue
+
             res = cv2.matchTemplate(top_left_corner, pattern, cv2.TM_CCOEFF_NORMED)
             _, max_val, _, max_loc = cv2.minMaxLoc(res)
             if max_val > best_score:
                 best_score = max_val
                 best_card = card_name
                 best_loc = max_loc
+
         if best_score < min_confidence:
             return None
+
         if best_card[1] in ("S", "C"):
             rank = best_card[0]
             suit_y = 36
@@ -183,6 +186,9 @@ class VideoProcessing:
         for direction, cards_list in transformed_cards.items():
             for card in cards_list:
                 detected_card = self._get_best_match(card)
+
+                if detected_card is None:
+                    detected_card = self._get_best_match(cv2.rotate(card, cv2.ROTATE_180))
                 if detected_card is None:
                     continue
 

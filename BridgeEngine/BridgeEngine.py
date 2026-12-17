@@ -38,7 +38,7 @@ def draw_player_highlight(frame, current_player: str, has_error: bool = False):
 
 
 if __name__ == "__main__":
-    video_path = 1
+    video_path = "Videos/gra 1.mp4"
 
     video_processing = VideoProcessing()
     game_logic = GameLogic(dealer="N")
